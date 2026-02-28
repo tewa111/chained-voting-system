@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Chained Voting</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.7.0/dist/ethers.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      background: linear-gradient(135deg, #f5f1ea, #efe6d8);
+      font-family: 'Helvetica Neue', sans-serif;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex items-center justify-center">
+
+<div class="w-[700px] bg-[#fdfaf4] p-14 rounded-[40px] shadow-[0_20px_60px_rgba(120,90,60,0.15)] border border-[#e8dcc8]">
+
+  <h1 class="text-4xl font-light text-[#5c4632] text-center tracking-wide mb-12">
+    Chained Secure Voting
+  </h1>
+
+  <div class="text-center mb-10">
+    <button onclick="connectWallet()"
+      class="px-8 py-3 rounded-full bg-[#d8c3a5] text-[#4b3826] hover:bg-[#c9b08e] transition duration-300 shadow-sm">
+      Connect Wallet
+    </button>
+  </div>
+
+  <div class="grid grid-cols-3 gap-6 mb-14">
+    <button onclick="vote(1)" class="py-4 rounded-2xl bg-[#efe4d3] hover:bg-[#e2d3bc] text-[#5c4632] transition duration-300">
+      Candidate 1
+    </button>
+
+    <button onclick="vote(2)" class="py-4 rounded-2xl bg-[#efe4d3] hover:bg-[#e2d3bc] text-[#5c4632] transition duration-300">
+      Candidate 2
+    </button>
+
+    <button onclick="vote(3)" class="py-4 rounded-2xl bg-[#efe4d3] hover:bg-[#e2d3bc] text-[#5c4632] transition duration-300">
+      Candidate 3
+    </button>
+  </div>
+
+  <canvas id="voteChart"></canvas>
+
+  <p id="output" class="text-center mt-8 text-[#7a6450] text-sm"></p>
+
+</div>
+
+<script>
+
+let provider;
+let signer;
+let chart;
+
+const contractAddress = "0xbE08D146daa84Ac72303A7b718AB6B5E5411B579";
+
+const abi = [
+  "function vote(bytes32 voterHash, uint candidateId, bool isVerified)",
+  "function getResults(uint candidateId) view returns (uint)"
+];
+
+async function connectWallet() {
+  provider = new ethers.BrowserProvider(window.ethereum);
+  await provider.send("eth_requestAccounts", []);
+  signer = await provider.getSigner();
+  document.getElementById("output").innerText = "Wallet Connected";
+  loadChart();
+  autoRefresh();
+}
+
+async function vote(candidateId) {
+  const contract = new ethers.Contract(contractAddress, abi, signer);
+  const voterHash = ethers.keccak256(ethers.toUtf8Bytes(Math.random().toString()));
+  const tx = await contract.vote(voterHash, candidateId, true);
+  await tx.wait();
+  document.getElementById("output").innerText = "Vote recorded on blockchain.";
+  updateChart();
+}
+
+async function getVoteCounts() {
+  const contract = new ethers.Contract(contractAddress, abi, signer);
+  const c1 = await contract.getResults(1);
+  const c2 = await contract.getResults(2);
+  const c3 = await contract.getResults(3);
+  return [Number(c1), Number(c2), Number(c3)];
+}
+
+async function loadChart() {
+  const data = await getVoteCounts();
+
+  const ctx = document.getElementById("voteChart");
+
+  chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Candidate 1', 'Candidate 2', 'Candidate 3'],
+      datasets: [{
+        data: data,
+        backgroundColor: ['#c9b08e', '#b89a74', '#a8835d'],
+        borderRadius: 20
+      }]
+    },
+    options: {
+      plugins: {
+        legend: { display: false }
+      },
+      animation: {
+        duration: 1200,
+        easing: 'easeOutQuart'
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          grid: { color: '#e8dcc8' },
+          ticks: { color: '#7a6450' }
+        },
+        x: {
+          grid: { display: false },
+          ticks: { color: '#7a6450' }
+        }
+      }
+    }
+  });
+}
+
+async function updateChart() {
+  const data = await getVoteCounts();
+  chart.data.datasets[0].data = data;
+  chart.update();
+}
+
+function autoRefresh() {
+  setInterval(updateChart, 5000);
+}
+
+</script>
+
+</body>
+</html>
